@@ -24,6 +24,10 @@ def create_app(config=None):
         MAX_MESSAGE_LENGTH=int(os.environ.get("MAX_MESSAGE_LENGTH",
                                               str(MAX_MESSAGE_LENGTH))),
         RATE_LIMIT_PER_MINUTE=int(os.environ.get("RATE_LIMIT_PER_MINUTE", "30")),
+        ADMIN_TOKEN=os.environ.get("ADMIN_TOKEN", ""),
+        CONVERSATION_LOG_PATH=os.environ.get(
+            "CONVERSATION_LOG_PATH", "logs/conversations.jsonl"),
+        CONVERSATION_LOG=None,
         DIALOGUE_MANAGER=None,
         JSON_SORT_KEYS=False,
     )
@@ -32,6 +36,22 @@ def create_app(config=None):
 
     limiter = RateLimiter(app.config["RATE_LIMIT_PER_MINUTE"])
     app.extensions["rate_limiter"] = limiter
+
+    # Conversation log: in memory, plus a JSONL file when running for
+    # real. Tests use an in-memory log so they never touch the disk.
+    from chatbot.analytics import ConversationLog
+
+    log = app.config.get("CONVERSATION_LOG")
+    if log is None:
+        if app.testing:
+            log = ConversationLog()
+        else:
+            log = ConversationLog(app.config["CONVERSATION_LOG_PATH"])
+    app.extensions["conversation_log"] = log
+
+    from .admin import admin_bp
+
+    app.register_blueprint(admin_bp)
 
     def get_manager():
         manager = app.config.get("DIALOGUE_MANAGER")
@@ -129,6 +149,11 @@ def create_app(config=None):
         from chatbot.nlp.entities import extract_entities
 
         entities = extract_entities(message)
+
+        app.extensions["conversation_log"].record(
+            session_id, message, result["intent"], result["confidence"],
+            slots=result["slots"], entities=entities,
+            handoff=result["handoff_requested"])
 
         return jsonify(
             session_id=result["session_id"],
