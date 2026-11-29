@@ -16,19 +16,26 @@ Work in progress. Done so far:
 - Entity extraction (course/subject, class level, day/date/time, phone, email, student name, amount — gazetteers + regex + NLTK name chunking, with normalisation like "kal" → a date and "10 baje" → "10:00")
 - Multi-turn dialogue: per-session state, slot filling with follow-up questions, context carry-over ("and for ICS?"), topic switching mid-conversation, cancel/reset, session expiry after 30 minutes, small talk that doesn't lose the current question, and human handoff
 - Chat API and web chat UI: `POST /api/chat` (reply, intent, confidence, entities, quick-reply chips), `POST /api/session/reset`, input validation and length limits, per-client rate limiting, CORS limited to `CLIENT_URL`, and a mobile-friendly chat page with bubbles, a typing indicator, quick-reply chips and a New chat button
+- Training data tools: `python scripts/lint_dataset.py` flags duplicate/conflicting patterns and patterns that teach the model nothing; `python scripts/retrain.py` checks the data, then retrains and re-evaluates in one step (stops before training when the data has errors)
+- Admin stats: `GET /api/admin/stats` (intent mix, fallback rate, handoffs) and `GET /api/admin/unknown` (messages the bot could not answer, most common first), guarded by `ADMIN_TOKEN`; every chat turn is logged with phone numbers, emails and names scrubbed out
+- Docker: `Dockerfile` trains the model at build time and serves with gunicorn (`gunicorn.conf.py`, one worker so in-memory sessions stay whole)
 
-Intent model, chat API and chat UI are done. Training data tools, admin stats and Docker are next.
+Intent model, chat API, chat UI, training data tools, admin stats and Docker are done. Polish and docs are next.
 
 ## Project layout
 
 ```
-app/                 Flask app
+app/                 Flask app (chat API, chat UI, admin endpoints)
+chatbot/analytics.py conversation log, admin stats, unknown-message list
+chatbot/dataset.py   loading and checking the dataset
+chatbot/lint.py      dataset lint (duplicates, conflicts, empty patterns)
 chatbot/nlp/         preprocessing (and the intent model / entity extraction)
 chatbot/dialogue/    conversation state and flow
-chatbot/dataset.py   loading and checking the dataset
 data/intents.json    training data
-scripts/             setup, dataset check, training
+scripts/             setup, dataset check, lint, training, retraining
 tests/               pytest
+Dockerfile           image (trains the model at build time)
+gunicorn.conf.py     production server config
 ```
 
 ## Setup
@@ -99,6 +106,75 @@ precision/recall/F1 and the confusion matrix. Anything the model is unsure
 about (confidence below `CONFIDENCE_THRESHOLD`, default 0.6) falls back to
 the `fallback` intent.
 
+## Training data tools
+
+After editing `data/intents.json`, check it before training:
+
+```bash
+python scripts/validate_dataset.py   # shape: tags, slots, prompts
+python scripts/lint_dataset.py       # what the model sees: duplicates,
+                                      # conflicts, empty patterns
+```
+
+The lint flags patterns that collapse to the same thing after normalising
+("salam" and "aoa" are the same to the model), the same pattern under two
+intents, patterns with no words left after preprocessing, and a pattern
+sitting whole inside another intent's pattern ("test kab hai" inside the
+scholarship-test question) — the last two are the ones that confuse the
+model. Warnings are listed but do not fail the run; errors do.
+
+`python scripts/retrain.py` does the whole loop in one command: check +
+lint, then train, then re-evaluate. It stops before training when the data
+has errors, so a bad edit can never silently ship a worse model.
+`--lint-only` checks the data without training, and `--epochs`,
+`--test-size` and `--seed` work the same as in `train.py`.
+
+## Admin stats
+
+Every chat turn is logged (in memory, plus one JSON line per turn in
+`logs/conversations.jsonl` — gitignored) with personal details scrubbed:
+phone numbers, emails and student names are replaced with `[redacted]`,
+personal slot values are stored the same way, and the session id is stored
+as a short hash. Nothing in the log can be traced back to a person.
+
+With `ADMIN_TOKEN` set in the environment, two endpoints read that log
+(send `Authorization: Bearer <token>`):
+
+```bash
+curl http://127.0.0.1:5000/api/admin/stats \
+  -H 'Authorization: Bearer <token>'
+# {"total_turns": 42, "sessions": 9, "intents": {"fees": 12, ...},
+#  "fallback_turns": 3, "fallback_rate": 0.071, "handoff_requests": 1,
+#  "avg_confidence": 0.93, "top_unknown": [...]}
+
+curl 'http://127.0.0.1:5000/api/admin/unknown?limit=10' \
+  -H 'Authorization: Bearer <token>'
+# {"unknown_messages": [{"message": "...", "count": 4,
+#   "last_seen": "2026-11-29T..."}, ...]}
+```
+
+`unknown` is the review list for new training patterns: the messages the
+bot could not answer, most common first. Without a token the endpoints
+answer 503 (off); with a wrong token, 401.
+
+## Docker
+
+```bash
+docker build -t chatbot .
+docker run -p 8000:8000 \
+  -e FLASK_SECRET_KEY=<your key> \
+  -e CLIENT_URL=https://your-site.example \
+  -e ADMIN_TOKEN=<your token> \
+  chatbot
+```
+
+The build installs the dependencies, downloads the NLTK data and trains
+the model, so the container boots ready to chat. Gunicorn serves it
+(`gunicorn.conf.py`): one worker on purpose, because sessions live in
+memory and a single worker keeps a whole conversation on one process.
+The log file lives at `logs/conversations.jsonl` inside the container
+(`CONVERSATION_LOG_PATH` moves it, e.g. to a mounted volume).
+
 ## Entity extraction
 
 `chatbot/nlp/entities.py` pulls the details out of a message:
@@ -166,4 +242,4 @@ Run `python scripts/validate_dataset.py` after editing it. It catches duplicate 
 
 ## Environment variables
 
-See `.env.example`: `FLASK_SECRET_KEY`, `CLIENT_URL`, `ADMIN_TOKEN`, `CONFIDENCE_THRESHOLD`, plus `MAX_MESSAGE_LENGTH` (default 500) and `RATE_LIMIT_PER_MINUTE` (default 30, 0 turns the limit off).
+See `.env.example`: `FLASK_SECRET_KEY`, `CLIENT_URL`, `ADMIN_TOKEN`, `CONFIDENCE_THRESHOLD`, plus `MAX_MESSAGE_LENGTH` (default 500), `RATE_LIMIT_PER_MINUTE` (default 30, 0 turns the limit off) and `CONVERSATION_LOG_PATH` (default `logs/conversations.jsonl`).
