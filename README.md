@@ -6,11 +6,11 @@ Built with Python, NLTK, TensorFlow (Keras) and Flask. The training data is a pl
 
 ## Status
 
-Work in progress. Done so far:
+Finished. What it does:
 
 - Project layout, Flask app with `/health`
-- Academy helpdesk dataset in `data/intents.json` (18 intents, English + common Roman Urdu spellings)
-- Dataset checker
+- Academy helpdesk dataset in `data/intents.json` (18 intents, 348 patterns, English + common Roman Urdu spellings)
+- Dataset checker and dataset lint (duplicate/conflicting patterns, patterns that teach the model nothing)
 - Text preprocessing with NLTK (tokenise, lowercase, lemmatise, keep question words, fix common misspellings and Roman Urdu words)
 - Intent classifier (Keras text model, trained on the dataset, with a confidence threshold and a fallback intent for anything outside the domain)
 - Entity extraction (course/subject, class level, day/date/time, phone, email, student name, amount — gazetteers + regex + NLTK name chunking, with normalisation like "kal" → a date and "10 baje" → "10:00")
@@ -19,8 +19,6 @@ Work in progress. Done so far:
 - Training data tools: `python scripts/lint_dataset.py` flags duplicate/conflicting patterns and patterns that teach the model nothing; `python scripts/retrain.py` checks the data, then retrains and re-evaluates in one step (stops before training when the data has errors)
 - Admin stats: `GET /api/admin/stats` (intent mix, fallback rate, handoffs) and `GET /api/admin/unknown` (messages the bot could not answer, most common first), guarded by `ADMIN_TOKEN`; every chat turn is logged with phone numbers, emails and names scrubbed out
 - Docker: `Dockerfile` trains the model at build time and serves with gunicorn (`gunicorn.conf.py`, one worker so in-memory sessions stay whole)
-
-Intent model, chat API, chat UI, training data tools, admin stats and Docker are done. Polish and docs are next.
 
 ## Project layout
 
@@ -106,6 +104,30 @@ precision/recall/F1 and the confusion matrix. Anything the model is unsure
 about (confidence below `CONFIDENCE_THRESHOLD`, default 0.6) falls back to
 the `fallback` intent.
 
+## Evaluation
+
+`python scripts/evaluate.py` scores the saved model on a held-out split
+(20% of the patterns, stratified, fixed seed). Latest run:
+
+- Held-out accuracy: **0.851** (57 of 67)
+- Strongest intents: greeting, online classes, results, teacher info, thanks, timetable and tests — all 1.00 precision and recall on the held-out set
+- Admissions: precision 1.00, recall 0.86
+- Weakest: contact (precision 0.50, recall 0.33 — only 3 held-out samples, and two short phrasings read as small talk) and fee discount (recall 0.60 — discount questions still land on plain fees sometimes)
+
+The dataset is small (348 patterns), so these numbers move a few points when the split changes — treat them as a guide, not a guarantee. The honest limit stays: strong inside its domain, falls back outside it. It is a trained classifier on a custom dataset, not a general chatbot.
+
+## Retrain for a new domain
+
+The bot is not tied to academies. To teach it another domain (a clinic, a shop):
+
+1. Copy `data/intents.json` and replace the intents with the new domain's — same shape: `tag`, `patterns` (at least 15 per intent, in the words people actually use), `responses`, `required_slots` and `slot_prompts`.
+2. Check the new file: `python scripts/validate_dataset.py` and `python scripts/lint_dataset.py`.
+3. Retrain: `python scripts/retrain.py` — it checks, trains and re-evaluates in one step.
+4. Check the held-out numbers in the output. If an intent scores low, add more varied patterns for it — that is what fixed admissions here, where short wordings like "want join academy" kept landing on other intents until the dataset had more of them.
+5. Update the response templates in the new dataset and, if the domain needs new details (a doctor's name, a product), add the extraction in `chatbot/nlp/entities.py`.
+
+The model file is rebuilt from the dataset each time, so nothing from the old domain carries over.
+
 ## Training data tools
 
 After editing `data/intents.json`, check it before training:
@@ -119,9 +141,10 @@ python scripts/lint_dataset.py       # what the model sees: duplicates,
 The lint flags patterns that collapse to the same thing after normalising
 ("salam" and "aoa" are the same to the model), the same pattern under two
 intents, patterns with no words left after preprocessing, and a pattern
-sitting whole inside another intent's pattern ("test kab hai" inside the
-scholarship-test question) — the last two are the ones that confuse the
-model. Warnings are listed but do not fail the run; errors do.
+sitting whole inside another intent's pattern — the last two are the ones
+that confuse the model. Warnings are listed but do not fail the run; errors do.
+The current dataset lints clean: 0 errors, 17 warnings, all spelling variants
+or harmless substring notes.
 
 `python scripts/retrain.py` does the whole loop in one command: check +
 lint, then train, then re-evaluate. It stops before training when the data
