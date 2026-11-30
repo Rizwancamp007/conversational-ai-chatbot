@@ -21,7 +21,15 @@
         "hey, can you help me?",
         "hello academy",
         "hii",
-        "helo there"
+        "helo there",
+        "good day",
+        "salam alaikum",
+        "aoa sir",
+        "hello there",
+        "hey good morning",
+        "hi there",
+        "good evening sir",
+        "assalamualaikum"
       ],
       "responses": [
         "Hello! How can I help you today?",
@@ -105,7 +113,15 @@
         "what is this chat",
         "can you answer my questions",
         "what can i ask you",
-        "tum kya kar sakte ho"
+        "tum kya kar sakte ho",
+        "are you an ai",
+        "are you a robot",
+        "who created you",
+        "tum robot ho",
+        "what is your purpose",
+        "are you a chatbot",
+        "tell me about yourself",
+        "what kind of bot are you"
       ],
       "responses": [
         "I'm the academy helpdesk assistant. I can answer questions about admissions, courses, fees, timetable, tests, results and online classes.",
@@ -132,7 +148,16 @@
         "tum theek ho",
         "how are things",
         "kya chal raha hai",
-        "you good?"
+        "you good?",
+        "hope you are doing well",
+        "are you doing okay",
+        "kya haal chaal hai",
+        "sab khairiyat",
+        "how is life",
+        "tum kaisi ho",
+        "aap theek hain",
+        "are you well",
+        "kaisa chal raha hai"
       ],
       "responses": [
         "I'm doing well, thanks for asking! How can I help you?",
@@ -161,7 +186,20 @@
         "last date for admission",
         "can I join in the middle of the session",
         "register my daughter for 9th class",
-        "addmission for entry test preparation"
+        "addmission for entry test preparation",
+        "admission ka procedure kya hai",
+        "dakhla lena hai",
+        "naye session mein dakhla kab hoga",
+        "bachay ka admission karwana hai",
+        "admission eligibility kya hai",
+        "kis class mein admission mil sakta hai",
+        "transfer student admission",
+        "mid session admission possible",
+        "admission form submit karne ki last date",
+        "online admission kaise karen",
+        "admission confirm kaise hoga",
+        "new batch mein admission",
+        "dakhla form jama karwana hai"
       ],
       "responses": [
         "Admissions are open for {course} ({class_level}). You can register at the front desk or online, and we'll guide you through the form.",
@@ -251,9 +289,18 @@
         "sibling discount",
         "discount if I pay full fee",
         "is there any fee waiver",
-        "scholarship test kab hai",
         "kya concession hai",
-        "half fee for good marks?"
+        "half fee for good marks?",
+        "scholarship kitni milti hai",
+        "topper ko kitni concession milti hai",
+        "merit scholarship ke liye kitne marks chahiye",
+        "scholarship ke liye apply kaise karen",
+        "fee concession for position holders",
+        "scholarship ke liye eligibility kya hai",
+        "discount kitna milega",
+        "concession percentage kya hai",
+        "fee discount for toppers",
+        "kitni concession mil sakti hai"
       ],
       "responses": [
         "Yes, we offer merit and sibling discounts. The office will confirm what you qualify for.",
@@ -311,7 +358,12 @@
         "test syllabus",
         "is the test online or on paper",
         "how many tests in a month",
-        "send test date sheet"
+        "send test date sheet",
+        "scholarship test kab hai",
+        "scholarship test date",
+        "scholarship test kab hoga",
+        "scholarship exam date kya hai",
+        "test for scholarship kab hai"
       ],
       "responses": [
         "Tests for {course} are held weekly, with a monthly test at month end. Check the portal for the date sheet.",
@@ -485,7 +537,11 @@
         "baat karni hai kisi se",
         "speak to the principal",
         "transfer me to staff",
-        "not helpful, give me a person"
+        "not helpful, give me a person",
+        "i want to talk to a person",
+        "connect me to sir",
+        "please connect me with staff",
+        "can i speak with someone real"
       ],
       "responses": [
         "Sure, I'll pass this to the office. Leave your name and number and someone will contact you.",
